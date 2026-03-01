@@ -1,0 +1,49 @@
+# ──────────────────────────────────────────────────────────────
+# Copy this file to terraform.tfvars and fill in your values.
+# This is the ONLY file you need to edit before running tofu.
+# ──────────────────────────────────────────────────────────────
+
+# ─── Project ──────────────────────────────────────────────────
+
+project_name    = "myproject"           # Short name, used for naming resources
+gcp_project_id  = "myproject"           # GCP project ID (may have numbers appended if name was taken)
+gcp_region      = "europe-west1"        # GCP region (default: Frankfurt)
+
+# Find at: https://console.cloud.google.com/billing
+gcp_billing_account = "XXXXXX-XXXXXX-XXXXXX"
+
+# ─── Domain / Cloudflare ──────────────────────────────────────
+# Prerequisites:
+#   1. Domain registered and DNS managed by Cloudflare
+#   2. Create API token: https://dash.cloudflare.com/profile/api-tokens
+#      → Use template "Edit Cloudflare Workers" (covers Pages + DNS)
+
+domain                = "example.com"
+cloudflare_api_token  = "your-cloudflare-api-token"
+
+# Find both on: Cloudflare Dashboard → your domain → Overview → right sidebar
+cloudflare_account_id = "your-cloudflare-account-id"
+cloudflare_zone_id    = "your-cloudflare-zone-id"
+
+# ─── GitHub ───────────────────────────────────────────────────
+# Create PAT: https://github.com/settings/tokens
+#   → Fine-grained token, select your repo
+#   → Permissions: Secrets (read/write), Actions (read/write)
+
+github_token = "ghp_your-github-personal-access-token"
+github_repo  = "youruser/yourrepo"
+
+# ─── Application Secrets ─────────────────────────────────────
+# Admin login email (must be a Google account)
+admin_email = "you@gmail.com"
+
+# Database connection string (e.g. from Neon Console → Connection Details)
+database_url = "postgresql://user:password@host.neon.tech/dbname?sslmode=require"
+
+# Google OAuth 2.0 credentials
+# Create at: https://console.cloud.google.com/apis/credentials
+#   1. Create OAuth 2.0 Client ID (Web application)
+#   2. Add authorized redirect URIs (after first deploy — see README)
+#   3. Enable the Google Calendar API
+google_client_id     = "123456789-abc.apps.googleusercontent.com"
+google_client_secret = "GOCSPX-your-secret"

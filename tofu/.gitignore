@@ -1,0 +1,8 @@
+# OpenTofu / Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.tofu/
+terraform.tfvars
+*.auto.tfvars
+crash.log
