@@ -1,0 +1,10 @@
+name: server
+description: Backend API server
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  shelf: ^1.4.2
+  shelf_router: ^1.1.4
