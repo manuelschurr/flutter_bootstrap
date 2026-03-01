@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
 
 env:
-  GCP_PROJECT_ID: __GCP_PROJECT_ID__
-  GCP_REGION: __GCP_REGION__
-  SERVICE_NAME: __SERVICE_NAME__
-  AR_REPO: __AR_REPO__
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: ${{ secrets.GCP_REGION }}
+  SERVICE_NAME: ${{ secrets.SERVICE_NAME }}
+  AR_REPO: ${{ secrets.AR_REPO }}
 
 jobs:
   deploy:
@@ -44,7 +44,7 @@ jobs:
           docker push ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
           docker push ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:latest
 
-      - name: Deploy to Cloud Run
+      - name: Deploy to Cloud Run (initial)
         run: |
           gcloud run deploy ${{ env.SERVICE_NAME }} \
             --image ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
@@ -56,9 +56,26 @@ jobs:
             --cpu 1 \
             --min-instances 0 \
             --max-instances 2 \
-            --set-env-vars "ALLOWED_ORIGIN=__FRONTEND_DOMAIN__" \
-            --set-env-vars "FRONTEND_URL=__FRONTEND_DOMAIN__" \
-            --set-env-vars "GOOGLE_REDIRECT_URI=__CLOUD_RUN_URL__/api/calendar/google/callback" \
-            --set-env-vars "GOOGLE_AUTH_REDIRECT_URI=__CLOUD_RUN_URL__/api/auth/google/callback" \
-            --set-env-vars "ADMIN_EMAIL=__ADMIN_EMAIL__" \
+            --set-env-vars "ALLOWED_ORIGIN=${{ secrets.FRONTEND_DOMAIN }}" \
+            --set-env-vars "FRONTEND_URL=${{ secrets.FRONTEND_DOMAIN }}" \
+            --set-env-vars "ADMIN_EMAIL=${{ secrets.ADMIN_EMAIL }}" \
             --set-secrets "DATABASE_URL=DATABASE_URL:latest,GOOGLE_CLIENT_ID=GOOGLE_CLIENT_ID:latest,GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest"
+
+      - name: Get Cloud Run URL and set secret
+        id: cloud_run
+        run: |
+          CLOUD_RUN_URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} \
+            --platform managed \
+            --region ${{ env.GCP_REGION }} \
+            --format 'value(status.url)')
+
+          echo "url=$CLOUD_RUN_URL" >> $GITHUB_OUTPUT
+          gh secret set CLOUD_RUN_URL --body "$CLOUD_RUN_URL"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update Cloud Run with OAuth URLs
+        run: |
+          gcloud run services update ${{ env.SERVICE_NAME }} \
+            --region ${{ env.GCP_REGION }} \
+            --update-env-vars "GOOGLE_REDIRECT_URI=${{ steps.cloud_run.outputs.url }}/api/calendar/google/callback,GOOGLE_AUTH_REDIRECT_URI=${{ steps.cloud_run.outputs.url }}/api/auth/google/callback"

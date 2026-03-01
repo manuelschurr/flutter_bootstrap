@@ -26,14 +26,17 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter Web
+        env:
+          CLOUD_RUN_URL: ${{ secrets.CLOUD_RUN_URL }}
         run: |
           flutter build web --release \
-            --dart-define=API_BASE_URL=__CLOUD_RUN_URL__
+            --dart-define=API_BASE_URL=$CLOUD_RUN_URL
 
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: ${{ secrets.PROJECT_NAME }}
         run: |
-          npx -y wrangler pages project create __PROJECT_NAME__ --production-branch=main 2>/dev/null || true
-          npx -y wrangler pages deploy build/web --project-name=__PROJECT_NAME__ --branch=main
+          npx -y wrangler pages project create $PROJECT_NAME --production-branch=main 2>/dev/null || true
+          npx -y wrangler pages deploy build/web --project-name=$PROJECT_NAME --branch=main
