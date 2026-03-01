@@ -19,7 +19,7 @@ Deploy a **Flutter web frontend** (Cloudflare Pages) + **Dart backend** (GCP Clo
 
 ## How to use this template
 
-Copy the contents of `infrastructure/` into your project root:
+In a new project (empty directory), use `git clone https://github.com/manuelschurr/flutter_bootstrap.git . --depth 1` to copy the contents of this repository into your new project. ` && rm -rf .git` removes the git repository so you can initialize a new repo.
 
 ```
 infrastructure/
