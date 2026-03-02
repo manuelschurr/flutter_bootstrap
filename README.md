@@ -1,15 +1,15 @@
 # Infrastructure Bootstrap Template
 
-Deploy a **Flutter web frontend** (Cloudflare Pages) + **Dart backend** (GCP Cloud Run) with automated CI/CD via GitHub Actions, managed by OpenTofu.
+Deploy a **Flutter web frontend** (Cloudflare Pages) + **Dart shelf backend** (GCP Cloud Run) with automated CI/CD via GitHub Actions, managed by OpenTofu.
 
 ## Architecture
 
 ```
  ┌──────────────┐     ┌─────────────────┐     ┌──────────────┐
- │  Cloudflare   │     │  Google Cloud    │     │    Neon       │
- │  Pages        │────▶│  Run             │────▶│  PostgreSQL   │
- │  (Frontend)   │     │  (Backend API)   │     │  (Database)   │
- │  domain.com   │     │  *.run.app       │     │  *.neon.tech  │
+ │  Cloudflare  │     │  Google Cloud   │     │    Neon      │
+ │  Pages       │───▶│  Run            │────▶│  PostgreSQL  │
+ │  (Frontend)  │     │  (Backend API)  │     │  (Database)  │
+ │  domain.com  │     │  *.run.app      │     │  *.neon.tech │
  └──────────────┘     └─────────────────┘     └──────────────┘
         ▲                      ▲
         │                      │
@@ -23,10 +23,10 @@ In a new project (empty directory), use `git clone https://github.com/manuelschu
 
 ```
 infrastructure/
-├── .github/workflows/          ← copy to your project root
+├── .github/workflows/          ← the CI/CD workflows
 │   ├── deploy-frontend.yml
 │   └── deploy-backend.yml
-├── tofu/                       ← stays as-is, run `tofu` from here
+├── tofu/                       ← IaC, run `tofu` from here
 │   ├── main.tf
 │   ├── variables.tf
 │   ├── terraform.tfvars.example
@@ -53,6 +53,8 @@ my-project/
 ├── server/                     ← Dart backend + Dockerfile
 └── ...
 ```
+
+You can then initialize a git repository and start building on top of this template
 
 ---
 
