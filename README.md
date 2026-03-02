@@ -21,37 +21,50 @@ Deploy a **Flutter web frontend** (Cloudflare Pages) + **Dart shelf backend** (G
 
 In a new project (empty directory), use `git clone https://github.com/manuelschurr/flutter_bootstrap.git . --depth 1` to copy the contents of this repository into your new project. `rm -rf .git` removes the git repository so you can initialize a new repo.
 
-```
-infrastructure/
-├── .github/workflows/          ← the CI/CD workflows
-│   ├── deploy-frontend.yml
-│   └── deploy-backend.yml
-├── tofu/                       ← IaC, run `tofu` from here
-│   ├── main.tf
-│   ├── variables.tf
-│   ├── terraform.tfvars.example
-│   ├── gcp.tf
-│   ├── iam.tf
-│   ├── cloudflare.tf
-│   ├── github.tf
-│   ├── outputs.tf
-│   └── .gitignore
-└── README.md                   ← this file (reference)
-```
 
 After copying, your project should look like:
 
 ```
-my-project/
-├── .github/workflows/
-│   ├── deploy-frontend.yml     ← GitHub Actions picks these up
-│   └── deploy-backend.yml
-├── tofu/
-│   ├── *.tf
-│   └── terraform.tfvars        ← your filled-in config (gitignored)
-├── lib/                        ← Flutter frontend
-├── server/                     ← Dart backend + Dockerfile
-└── ...
+.github/workflows/                ← the CI/CD workflows
+├── deploy-frontend.yml           Flutter web → Cloudflare Pages
+└── deploy-backend.yml            Dart server → Cloud Run
+
+lib/                              ← Flutter frontend
+├── main.dart                     App entry point
+├── screens/
+│   └── login_page.dart           Login page UI
+└── services/
+    └── api_service.dart          Backend API client
+
+server/                           ← Dart backend
+├── bin/
+│   └── server.dart               Server entry point
+├── lib/
+│   ├── middleware/
+│   │   └── auth_middleware.dart  Authentication middleware
+│   └── routes/
+│       └── auth_routes.dart      Auth endpoints (Google OAuth)
+├── Dockerfile                    Container build for Cloud Run
+├── .dockerignore
+├── pubspec.yaml
+└── pubspec.lock
+
+tofu/                             ← IaC, run `tofu` from here
+├── main.tf                       Providers (GCP, Cloudflare, GitHub)
+├── variables.tf                  All input variables
+├── terraform.tfvars.example      The one file you fill in
+├── gcp.tf                        APIs, Artifact Registry, Cloud Run skeleton, Secrets
+├── iam.tf                        Service account + IAM bindings
+├── cloudflare.tf                 Pages project + DNS
+├── github.tf                     GitHub Actions secrets (all of them)
+├── outputs.tf                    Values needed after apply
+└── .gitignore                    Excludes tfvars + state files
+
+web/                              ← Flutter web shell
+├── index.html
+├── manifest.json
+├── favicon.png
+└── icons/                        PWA icons
 ```
 
 You can then initialize a git repository and start building on top of this template.
@@ -226,24 +239,3 @@ After the first backend deploy, add these redirect URIs in [Google Cloud Console
 6. **`GITHUB_TOKEN` cannot write repository secrets** — the built-in Actions token never has permission to manage secrets, even with elevated permissions. That's why `CLOUD_RUN_URL` is set by Tofu (which uses your PAT) rather than by the workflow.
 
 7. **Cloud Run service managed as skeleton in Tofu** — Tofu creates the service (so the URL is known upfront), but `lifecycle { ignore_changes = [template] }` lets GitHub Actions manage the actual image, env vars, and scaling config on each deploy.
-
----
-
-## File reference
-
-```
-.github/workflows/
-├── deploy-frontend.yml    Flutter web → Cloudflare Pages
-└── deploy-backend.yml     Dart server → Cloud Run
-
-tofu/
-├── main.tf                Providers (GCP, Cloudflare, GitHub)
-├── variables.tf           All input variables
-├── terraform.tfvars.example  The one file you fill in
-├── gcp.tf                 APIs, Artifact Registry, Cloud Run skeleton, Secrets
-├── iam.tf                 Service account + IAM bindings
-├── cloudflare.tf          Pages project + DNS
-├── github.tf              GitHub Actions secrets (all of them)
-├── outputs.tf             Values needed after apply
-└── .gitignore             Excludes tfvars + state files
-```
