@@ -84,37 +84,35 @@ Do these first — you need the values for `terraform.tfvars`.
    - Dashboard → your domain → Overview → right sidebar
 3. **Create an API token**
    - [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens)
-   - Use template **"Edit Cloudflare Workers"** (covers Pages + DNS)
+   - Create a **Custom token** with permissions: **Account → Cloudflare Pages → Edit** and **Zone → DNS → Edit**
 
 #### 1.2 GitHub: Personal Access Token
 
 1. Go to [github.com/settings/tokens](https://github.com/settings/tokens)
 2. Create a **Fine-grained token** scoped to your repo
-3. Permissions needed: **Secrets** (read/write), **Actions** (read/write), **Metadata** (read)
+3. Under **Repository permissions**, enable: **Secrets** (read/write), **Actions** (read/write), **Metadata** (read)
+   - Note: "Secrets" here means Actions secrets — do **not** confuse with "Codespace secrets" which is a different permission
 
-#### 1.3 Google Cloud: billing account
+#### 1.3 Google Cloud: project + OAuth credentials
 
-1. Go to [console.cloud.google.com/billing](https://console.cloud.google.com/billing)
-2. Create a billing account if you don't have one (free tier covers small projects)
-3. Note the **Billing Account ID** (format: `XXXXXX-XXXXXX-XXXXXX`)
+1. **Create a GCP project** at [console.cloud.google.com](https://console.cloud.google.com)
+   - Link a billing account (free tier covers small projects)
+   - Note the **Project ID** (shown on the project dashboard, may have numbers appended)
+2. **Configure the OAuth consent screen**
+   - Go to APIs & Services → OAuth consent screen
+   - Set app name, support email, etc.
+3. **Create an OAuth 2.0 Client ID** (Web application)
+   - Go to [console.cloud.google.com/apis/credentials](https://console.cloud.google.com/apis/credentials)
+   - For now, add only localhost redirect URIs:
+     - `http://localhost:8080/api/auth/google/callback`
+   - Note the **Client ID** and **Client Secret**
 
-#### 1.4 Google Cloud: OAuth credentials
-
-1. Go to [console.cloud.google.com/apis/credentials](https://console.cloud.google.com/apis/credentials)
-   - You may need to create the GCP project first via `tofu apply`, then come back here
-2. Create an **OAuth 2.0 Client ID** (Web application)
-3. For now, add only localhost redirect URIs:
-   - `http://localhost:8080/api/calendar/google/callback`
-   - `http://localhost:8080/api/auth/google/callback`
-4. **Enable the Google Calendar API**: [console.cloud.google.com/apis/library/calendar-json.googleapis.com](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)
-5. Note the **Client ID** and **Client Secret**
-
-#### 1.5 Neon: database
+#### 1.4 Neon: database
 
 1. Create a database at [neon.tech](https://neon.tech)
 2. Note the **connection string** (format: `postgresql://user:pass@host/db?sslmode=require`)
 
-#### 1.6 GitHub: create your repository
+#### 1.5 GitHub: create your repository
 
 1. Create a new (private) GitHub repo
 2. Note the **owner/repo** name (e.g. `yourname/myproject`)
@@ -129,6 +127,8 @@ cp terraform.tfvars.example terraform.tfvars
 ```
 
 Open `terraform.tfvars` and fill in all values. Everything you need comes from step 1.
+
+> **Note:** `project_name` must be **lowercase** with dashes only (Cloudflare Pages requirement). It's used for naming resources across all providers.
 
 > ⚠️ **Never commit `terraform.tfvars`** — it contains secrets. It's already in `.gitignore`.
 
@@ -153,39 +153,22 @@ tofu plan     # Review what will be created
 tofu apply    # Create everything
 ```
 
-This creates:
-- ✅ GCP project with billing
-- ✅ APIs enabled (Cloud Run, Artifact Registry, Secret Manager)
-- ✅ Artifact Registry Docker repository
-- ✅ Secrets in Secret Manager (no trailing newlines!)
-- ✅ GitHub Actions service account + IAM roles
-- ✅ Cloudflare Pages project + DNS records
-- ✅ GitHub repository secrets (auto-populated)
+This creates (inside your existing GCP project):
+- APIs enabled (Cloud Run, Artifact Registry, Secret Manager)
+- Artifact Registry Docker repository
+- Cloud Run service (skeleton — CI deploys the actual image)
+- Secrets in Secret Manager (no trailing newlines!)
+- GitHub Actions service account + IAM roles
+- Cloudflare Pages project + DNS records
+- **All** GitHub repository secrets (auto-populated, including `CLOUD_RUN_URL`)
+
+After apply, run `tofu output cloud_run_url` to see the backend URL.
 
 ---
 
-### 5. Fill in workflow placeholders
+### 5. Deploy
 
-Run `tofu output workflow_placeholders` to get most values, then search-and-replace in both `.github/workflows/*.yml` files:
-
-| Placeholder | Source | Example |
-|---|---|---|
-| `__GCP_PROJECT_ID__` | `tofu output` | `calfred` |
-| `__GCP_REGION__` | `tofu output` | `europe-west1` |
-| `__SERVICE_NAME__` | `tofu output` | `calfred-api` |
-| `__AR_REPO__` | `tofu output` | `calfred` |
-| `__PROJECT_NAME__` | `tofu output` | `calfred` |
-| `__FRONTEND_DOMAIN__` | `tofu output` | `https://calfred.de` |
-| `__ADMIN_EMAIL__` | `tofu output` | `you@gmail.com` |
-| `__CLOUD_RUN_URL__` | After first backend deploy (step 7) | `https://myapp-api-xxx-ew.a.run.app` |
-
-Fill in everything except `__CLOUD_RUN_URL__` for now.
-
----
-
-### 6. First deploy (backend first)
-
-Push your code to trigger the backend workflow:
+Push your code to trigger both workflows:
 
 ```bash
 git add .
@@ -193,44 +176,32 @@ git commit -m "Initial deploy"
 git push origin main
 ```
 
-After the backend workflow completes, get the Cloud Run URL:
+Both workflows read all configuration from GitHub secrets (set by Tofu). No placeholders or manual URL wiring needed.
 
-```bash
-gcloud run services describe <SERVICE_NAME> --region=<GCP_REGION> --format="value(status.url)"
-```
+- **Backend** (`server/**` changes): builds Docker image, pushes to Artifact Registry, deploys to Cloud Run, sets OAuth redirect URLs
+- **Frontend** (`lib/**`, `web/**`, `pubspec.*` changes): builds Flutter web with the Cloud Run API URL baked in, deploys to Cloudflare Pages
 
----
-
-### 7. Update Cloud Run URL + redeploy frontend
-
-Replace `__CLOUD_RUN_URL__` in **both** workflow files with the URL from step 6. Then push again:
-
-```bash
-git add .github/workflows/
-git commit -m "Set Cloud Run URL"
-git push origin main
-```
-
-This triggers the frontend rebuild with the correct API URL.
+Use `workflow_dispatch` (manual trigger) if path filters don't match on the first push.
 
 ---
 
-### 8. Update Google OAuth redirect URIs
+### 6. Update Google OAuth redirect URIs
 
-Add these redirect URIs in [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials):
+After the first backend deploy, add these redirect URIs in [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials):
 
 **Authorized redirect URIs:**
-- `https://<CLOUD_RUN_URL>/api/calendar/google/callback`
-- `https://<CLOUD_RUN_URL>/api/auth/google/callback`
+- `<CLOUD_RUN_URL>/api/auth/google/callback`
+
+(Get the URL from `tofu output cloud_run_url`)
 
 **Authorized JavaScript origins:**
 - `https://yourdomain.com`
 
 ---
 
-### 9. Verify
+### 7. Verify
 
-1. `https://<CLOUD_RUN_URL>/health` → `{"status": "ok"}`
+1. `<CLOUD_RUN_URL>/health` → `{"status": "ok"}`
 2. `https://yourdomain.com` → your app loads
 3. Admin login works
 4. Google Calendar OAuth works
@@ -249,6 +220,10 @@ Add these redirect URIs in [Google Cloud Console → Credentials](https://consol
 
 5. **GitHub Actions path filters** — workflows only trigger when relevant files change. Use `workflow_dispatch` (manual trigger) if the first push doesn't trigger both.
 
+6. **`GITHUB_TOKEN` cannot write repository secrets** — the built-in Actions token never has permission to manage secrets, even with elevated permissions. That's why `CLOUD_RUN_URL` is set by Tofu (which uses your PAT) rather than by the workflow.
+
+7. **Cloud Run service managed as skeleton in Tofu** — Tofu creates the service (so the URL is known upfront), but `lifecycle { ignore_changes = [template] }` lets GitHub Actions manage the actual image, env vars, and scaling config on each deploy.
+
 ---
 
 ## File reference
@@ -262,10 +237,10 @@ tofu/
 ├── main.tf                Providers (GCP, Cloudflare, GitHub)
 ├── variables.tf           All input variables
 ├── terraform.tfvars.example  The one file you fill in
-├── gcp.tf                 Project, APIs, Artifact Registry, Secrets
+├── gcp.tf                 APIs, Artifact Registry, Cloud Run skeleton, Secrets
 ├── iam.tf                 Service account + IAM bindings
 ├── cloudflare.tf          Pages project + DNS
-├── github.tf              GitHub Actions secrets
-├── outputs.tf             Values & workflow placeholder helper
+├── github.tf              GitHub Actions secrets (all of them)
+├── outputs.tf             Values needed after apply
 └── .gitignore             Excludes tfvars + state files
 ```

@@ -5,7 +5,7 @@
 # ─── GitHub Actions service account ──────────────────────────
 
 resource "google_service_account" "github_actions" {
-  project      = google_project.main.project_id
+  project      = var.gcp_project_id
   account_id   = "github-actions"
   display_name = "GitHub Actions Deployer"
 
@@ -23,7 +23,7 @@ locals {
 
 resource "google_project_iam_member" "github_actions" {
   for_each = toset(local.deployer_roles)
-  project  = google_project.main.project_id
+  project  = var.gcp_project_id
   role     = each.value
   member   = "serviceAccount:${google_service_account.github_actions.email}"
 }
@@ -37,12 +37,12 @@ resource "google_service_account_key" "github_actions" {
 # Cloud Run uses the default compute SA; it needs to read secrets.
 
 data "google_project" "main" {
-  project_id = google_project.main.project_id
+  project_id = var.gcp_project_id
 }
 
 resource "google_secret_manager_secret_iam_member" "cloud_run_access" {
   for_each  = google_secret_manager_secret.secrets
-  project   = google_project.main.project_id
+  project   = var.gcp_project_id
   secret_id = each.value.secret_id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${data.google_project.main.number}-compute@developer.gserviceaccount.com"

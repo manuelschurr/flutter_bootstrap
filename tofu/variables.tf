@@ -14,11 +14,6 @@ variable "gcp_project_id" {
   type        = string
 }
 
-variable "gcp_billing_account" {
-  description = "GCP billing account ID (from https://console.cloud.google.com/billing)"
-  type        = string
-}
-
 variable "gcp_region" {
   description = "GCP region for Cloud Run and Artifact Registry"
   type        = string

@@ -18,7 +18,7 @@ resource "cloudflare_pages_domain" "custom_domain" {
 resource "cloudflare_record" "pages_cname" {
   zone_id = var.cloudflare_zone_id
   name    = "@"
-  content = "${cloudflare_pages_project.frontend.name}.pages.dev"
+  content = cloudflare_pages_project.frontend.subdomain
   type    = "CNAME"
   proxied = true
 }

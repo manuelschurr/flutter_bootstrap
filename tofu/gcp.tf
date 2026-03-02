@@ -2,19 +2,8 @@
 # GCP: Project, APIs, Artifact Registry, Secret Manager
 # ──────────────────────────────────────────────────────────────
 
-# ─── Project ──────────────────────────────────────────────────
-
-resource "google_project" "main" {
-  name            = var.project_name
-  project_id      = var.gcp_project_id
-  billing_account = var.gcp_billing_account
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
 # ─── APIs ─────────────────────────────────────────────────────
+# Project is created manually — Tofu manages everything inside it.
 
 locals {
   gcp_apis = [
@@ -27,7 +16,7 @@ locals {
 
 resource "google_project_service" "apis" {
   for_each = toset(local.gcp_apis)
-  project  = google_project.main.project_id
+  project  = var.gcp_project_id
   service  = each.value
 
   disable_on_destroy = false
@@ -36,11 +25,38 @@ resource "google_project_service" "apis" {
 # ─── Artifact Registry ───────────────────────────────────────
 
 resource "google_artifact_registry_repository" "docker" {
-  project       = google_project.main.project_id
+  project       = var.gcp_project_id
   location      = var.gcp_region
   repository_id = var.project_name
   format        = "DOCKER"
   description   = "${var.project_name} Docker images"
+
+  depends_on = [google_project_service.apis]
+}
+
+# ─── Cloud Run Service (skeleton) ────────────────────────────
+# Tofu creates the service so the URL is known upfront.
+# GitHub Actions manages the actual image and configuration.
+
+resource "google_cloud_run_v2_service" "api" {
+  name     = "${var.project_name}-api"
+  location = var.gcp_region
+  project  = var.gcp_project_id
+  ingress  = "INGRESS_TRAFFIC_ALL"
+
+  template {
+    containers {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [
+      template,
+      client,
+      client_version,
+    ]
+  }
 
   depends_on = [google_project_service.apis]
 }
@@ -57,7 +73,7 @@ locals {
 
 resource "google_secret_manager_secret" "secrets" {
   for_each  = local.secrets
-  project   = google_project.main.project_id
+  project   = var.gcp_project_id
   secret_id = each.key
 
   replication {

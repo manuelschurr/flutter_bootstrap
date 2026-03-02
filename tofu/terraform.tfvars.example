@@ -5,18 +5,15 @@
 
 # ─── Project ──────────────────────────────────────────────────
 
-project_name    = "myproject"           # Short name, used for naming resources
+project_name    = "myproject"           # Must be lowercase with dashes only (Cloudflare requirement)
 gcp_project_id  = "myproject"           # GCP project ID (may have numbers appended if name was taken)
 gcp_region      = "europe-west1"        # GCP region (default: Frankfurt)
-
-# Find at: https://console.cloud.google.com/billing
-gcp_billing_account = "XXXXXX-XXXXXX-XXXXXX"
 
 # ─── Domain / Cloudflare ──────────────────────────────────────
 # Prerequisites:
 #   1. Domain registered and DNS managed by Cloudflare
 #   2. Create API token: https://dash.cloudflare.com/profile/api-tokens
-#      → Use template "Edit Cloudflare Workers" (covers Pages + DNS)
+#      → Custom token with: Account > Cloudflare Pages > Edit, Zone > DNS > Edit
 
 domain                = "example.com"
 cloudflare_api_token  = "your-cloudflare-api-token"

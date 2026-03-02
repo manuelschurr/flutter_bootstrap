@@ -65,3 +65,9 @@ resource "github_actions_secret" "admin_email" {
   secret_name     = "ADMIN_EMAIL"
   plaintext_value = var.admin_email
 }
+
+resource "github_actions_secret" "cloud_run_url" {
+  repository      = local.repo_name
+  secret_name     = "CLOUD_RUN_URL"
+  plaintext_value = google_cloud_run_v2_service.api.uri
+}
