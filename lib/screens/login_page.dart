@@ -14,6 +14,8 @@ class _LoginPageState extends State<LoginPage> {
   bool _loading = false;
   bool _loggedIn = false;
   String? _error;
+  bool _dbChecking = false;
+  Map<String, dynamic>? _dbResult;
 
   @override
   void initState() {
@@ -75,6 +77,20 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _checkDb() async {
+    setState(() {
+      _dbChecking = true;
+      _dbResult = null;
+    });
+    final result = await ApiService.checkDbStatus();
+    if (mounted) {
+      setState(() {
+        _dbChecking = false;
+        _dbResult = result;
+      });
+    }
+  }
+
   String _errorMessage(String code) {
     switch (code) {
       case 'oauth_denied':
@@ -112,6 +128,53 @@ class _LoginPageState extends State<LoginPage> {
                 OutlinedButton(
                   onPressed: _signOut,
                   child: const Text('Sign out'),
+                ),
+                const SizedBox(height: 32),
+                const Divider(),
+                const SizedBox(height: 16),
+                Text(
+                  'Database',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 12),
+                if (_dbResult != null) ...[
+                  Icon(
+                    _dbResult!['connected'] == true
+                        ? Icons.check_circle
+                        : Icons.error,
+                    color: _dbResult!['connected'] == true
+                        ? Colors.green
+                        : Colors.red,
+                    size: 40,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _dbResult!['connected'] == true
+                        ? 'Connected — ${_dbResult!['serverTime']}'
+                        : 'Failed — ${_dbResult!['error']}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _dbResult!['connected'] == true
+                          ? Colors.green[700]
+                          : Colors.red[700],
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _dbChecking ? null : _checkDb,
+                    icon: _dbChecking
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.storage, size: 18),
+                    label: Text(_dbChecking ? 'Checking...' : 'Check DB'),
+                  ),
                 ),
               ] else ...[
                 const Text(

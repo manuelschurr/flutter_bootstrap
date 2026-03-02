@@ -62,6 +62,19 @@ class ApiService {
     }
   }
 
+  /// Check database connectivity via the backend.
+  static Future<Map<String, dynamic>> checkDbStatus() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/api/db/status'),
+        headers: _authHeaders,
+      );
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (e) {
+      return {'connected': false, 'error': e.toString()};
+    }
+  }
+
   static Map<String, String> get _authHeaders => {
         'Content-Type': 'application/json',
         if (_authToken != null) 'Authorization': 'Bearer $_authToken',

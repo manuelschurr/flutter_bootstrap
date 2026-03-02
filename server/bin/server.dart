@@ -4,7 +4,9 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
 
+import 'package:server/middleware/auth_middleware.dart';
 import 'package:server/routes/auth_routes.dart';
+import 'package:server/routes/db_routes.dart';
 
 Future<void> main() async {
   final port = int.parse(Platform.environment['PORT'] ?? '8080');
@@ -15,6 +17,7 @@ Future<void> main() async {
   final googleClientSecret = Platform.environment['GOOGLE_CLIENT_SECRET'] ?? '';
   final googleAuthRedirectUri =
       Platform.environment['GOOGLE_AUTH_REDIRECT_URI'] ?? '';
+  final databaseUrl = Platform.environment['DATABASE_URL'] ?? '';
 
   final authRoutes = AuthRoutes(
     adminEmail: adminEmail,
@@ -23,6 +26,8 @@ Future<void> main() async {
     redirectUri: googleAuthRedirectUri,
     frontendUrl: frontendUrl,
   );
+
+  final dbRoutes = DbRoutes(databaseUrl: databaseUrl);
 
   final app = Router();
 
@@ -34,6 +39,12 @@ Future<void> main() async {
   });
 
   app.mount('/api/auth/', authRoutes.router.call);
+  app.mount(
+    '/api/db/',
+    const Pipeline()
+        .addMiddleware(authMiddleware(authRoutes))
+        .addHandler(dbRoutes.router.call),
+  );
 
   final handler = const Pipeline()
       .addMiddleware(logRequests())
