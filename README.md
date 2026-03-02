@@ -54,7 +54,7 @@ my-project/
 └── ...
 ```
 
-You can then initialize a git repository and start building on top of this template
+You can then initialize a git repository and start building on top of this template.
 
 ---
 
@@ -142,7 +142,7 @@ Open `terraform.tfvars` and fill in all values. Everything you need comes from s
 gcloud auth application-default login
 ```
 
-This gives OpenTofu access to create GCP resources.
+This gives the terminal and therefore OpenTofu access to create GCP resources.
 
 ---
 
@@ -188,6 +188,7 @@ Use `workflow_dispatch` (manual trigger) if path filters don't match on the firs
 ---
 
 ### 6. Update Google OAuth redirect URIs
+//Todo: verify this step
 
 After the first backend deploy, add these redirect URIs in [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials):
 
@@ -203,7 +204,7 @@ After the first backend deploy, add these redirect URIs in [Google Cloud Console
 
 ### 7. Verify
 
-1. `<CLOUD_RUN_URL>/health` → `{"status": "ok"}`
+1. `<CLOUD_RUN_URL>/health` → `{"status": "healthy"}`
 2. `https://yourdomain.com` → your app loads
 3. Admin login works
 4. Google Calendar OAuth works
