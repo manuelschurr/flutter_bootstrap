@@ -1,4 +1,4 @@
-# Infrastructure Bootstrap Template
+# Flutter Web and Mobile Infrastructure Bootstrap Template
 
 Deploy a **Flutter web frontend** (Cloudflare Pages) + **Dart shelf backend** (GCP Cloud Run) with automated CI/CD via GitHub Actions, managed by OpenTofu.
 
