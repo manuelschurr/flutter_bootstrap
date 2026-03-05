@@ -65,4 +65,4 @@ jobs:
         run: |
           gcloud run services update ${{ env.SERVICE_NAME }} \
             --region ${{ env.GCP_REGION }} \
-            --update-env-vars "GOOGLE_REDIRECT_URI=${{ secrets.CLOUD_RUN_URL }}/api/calendar/google/callback,GOOGLE_AUTH_REDIRECT_URI=${{ secrets.CLOUD_RUN_URL }}/api/auth/google/callback"
+            --update-env-vars "GOOGLE_AUTH_REDIRECT_URI=${{ secrets.CLOUD_RUN_URL }}/api/auth/google/callback"

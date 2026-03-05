@@ -220,7 +220,6 @@ After the first backend deploy, add these redirect URIs in [Google Cloud Console
 1. `<CLOUD_RUN_URL>/health` → `{"status": "healthy"}`
 2. `https://yourdomain.com` → your app loads
 3. Admin login works
-4. Google Calendar OAuth works
 
 ---
 
