@@ -2,6 +2,8 @@
 
 Deploy a **Flutter web frontend** (Cloudflare Pages) + **Dart shelf backend** (GCP Cloud Run) with automated CI/CD via GitHub Actions, managed by OpenTofu.
 
+> **This template is designed for single-admin apps** — personal tools, dashboards, and solo projects where you are the only user. Authentication is a simple email check against a single admin address. See [Growing Beyond Single-Admin](#growing-beyond-single-admin) if you need multi-user support.
+
 ## Architecture
 
 ```
@@ -201,7 +203,6 @@ Use `workflow_dispatch` (manual trigger) if path filters don't match on the firs
 ---
 
 ### 6. Update Google OAuth redirect URIs
-//Todo: verify this step
 
 After the first backend deploy, add these redirect URIs in [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials):
 
@@ -238,3 +239,67 @@ After the first backend deploy, add these redirect URIs in [Google Cloud Console
 6. **`GITHUB_TOKEN` cannot write repository secrets** — the built-in Actions token never has permission to manage secrets, even with elevated permissions. That's why `CLOUD_RUN_URL` is set by Tofu (which uses your PAT) rather than by the workflow.
 
 7. **Cloud Run service managed as skeleton in Tofu** — Tofu creates the service (so the URL is known upfront), but `lifecycle { ignore_changes = [template] }` lets GitHub Actions manage the actual image, env vars, and scaling config on each deploy.
+
+---
+
+## Growing Beyond Single-Admin
+
+This template intentionally keeps things simple: one admin, one email check, in-memory sessions. If you need to support multiple users, here's what to change and why.
+
+### 1. Session management: replace in-memory tokens with JWTs
+
+The current server stores session tokens in a `Map` in memory. Cloud Run can scale to zero or replace containers at any time, which logs everyone out. Switch to **signed JWTs**:
+
+- After OAuth, sign a JWT containing the user's ID and expiry using a secret from Secret Manager
+- Verify requests by checking the JWT signature — no server-side state needed
+- For full session control (revocation, "log out all devices"), pair short-lived JWTs (15 min) with **refresh tokens stored in the database**
+
+### 2. Users table + OAuth account linking
+
+Replace the `ADMIN_EMAIL` check with a `users` table:
+
+```sql
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  name TEXT,
+  role TEXT NOT NULL DEFAULT 'user',  -- 'user', 'admin', etc.
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+```
+
+The OAuth callback should create or look up a user record instead of comparing against a single email.
+
+### 3. Authorization middleware
+
+Currently, "authenticated" = "authorized." With multiple users, add middleware that checks **what** a user can do — not just that they're logged in. Start with role-based access (admin vs. user) and expand to resource-level checks (users can only access their own data) as needed.
+
+### 4. Data isolation with Row-Level Security (RLS)
+
+Add a `user_id` column to every user-scoped table and enable Postgres RLS so the database enforces isolation:
+
+```sql
+ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY user_isolation ON notes
+  USING (user_id = current_setting('app.current_user_id')::uuid);
+```
+
+Set the session variable in your middleware on every request. This way, even a buggy query can't leak data across users.
+
+### 5. Multi-tenancy (teams / organizations)
+
+If users need to collaborate in shared workspaces (e.g., a user creates a team and invites others), you're adding multi-tenancy on top of multi-user. The key additions:
+
+- **Tenants table** — an `organizations` or `teams` table, plus a join table (`org_memberships`) linking users to orgs with a role (owner, member, viewer)
+- **Scoping shifts from `user_id` to `tenant_id`** — shared data belongs to the tenant, not a single user. Your RLS policies filter by `tenant_id` instead of (or in addition to) `user_id`
+- **Invitations flow** — an `invitations` table with token, email, expiry, and org reference. The invite link signs the user up (or links an existing account) and adds them to the org
+- **Context switching** — users who belong to multiple orgs need a way to switch between them. Store the "active org" in the JWT or as a client-side selection, and pass it to the DB session variable for RLS
+
+Start with a single-tenant-per-user model (every user gets one personal org) and add team support later. This avoids a separate code path for "personal" vs. "team" data.
+
+### 6. Infrastructure scaling
+
+Update your Cloud Run config for multi-user traffic:
+- Increase `max-instances` and `memory` based on expected load
+- Add connection pooling (Neon supports this via its pooler endpoint)
+- Consider `min-instances: 1` to avoid cold starts for active apps
