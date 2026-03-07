@@ -181,6 +181,13 @@ This creates (inside your existing GCP project):
 
 After apply, run `tofu output cloud_run_url` to see the backend URL.
 
+**Configure Google OAuth redirect URIs** — the Cloud Run URL is available immediately (Tofu creates the service with a placeholder image), so OAuth will work on the very first deploy:
+
+1. Go to [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials)
+2. Edit your OAuth 2.0 Client ID and add:
+   - **Authorized redirect URIs:** `<CLOUD_RUN_URL>/api/auth/google/callback`
+   - **Authorized JavaScript origins:** `https://yourdomain.com`
+
 ---
 
 ### 5. Deploy
@@ -195,28 +202,14 @@ git push origin main
 
 Both workflows read all configuration from GitHub secrets (set by Tofu). No placeholders or manual URL wiring needed.
 
-- **Backend** (`server/**` changes): builds Docker image, pushes to Artifact Registry, deploys to Cloud Run, sets OAuth redirect URLs
+- **Backend** (`server/**` changes): builds Docker image, pushes to Artifact Registry, deploys to Cloud Run
 - **Frontend** (`lib/**`, `web/**`, `pubspec.*` changes): builds Flutter web with the Cloud Run API URL baked in, deploys to Cloudflare Pages
 
 Use `workflow_dispatch` (manual trigger) if path filters don't match on the first push.
 
 ---
 
-### 6. Update Google OAuth redirect URIs
-
-After the first backend deploy, add these redirect URIs in [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials):
-
-**Authorized redirect URIs:**
-- `<CLOUD_RUN_URL>/api/auth/google/callback`
-
-(Get the URL from `tofu output cloud_run_url`)
-
-**Authorized JavaScript origins:**
-- `https://yourdomain.com`
-
----
-
-### 7. Verify
+### 6. Verify
 
 1. `<CLOUD_RUN_URL>/health` → `{"status": "healthy"}`
 2. `https://yourdomain.com` → your app loads
