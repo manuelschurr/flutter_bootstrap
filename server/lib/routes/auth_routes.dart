@@ -74,7 +74,7 @@ class AuthRoutes {
         'client_id': _googleClientId,
         'redirect_uri': _redirectUri,
         'response_type': 'code',
-        'scope': 'openid email',
+        'scope': 'openid email profile',
         'access_type': 'online',
         'state': state,
         'prompt': 'select_account',

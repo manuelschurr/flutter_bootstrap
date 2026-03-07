@@ -9,8 +9,9 @@ Flutter Bootstrap is a full-stack single-admin application template using Flutte
 ```
 ├── lib/                        # Flutter frontend
 │   ├── main.dart               # App entry point
-│   ├── screens/                # UI pages (login_page.dart)
-│   └── services/               # API clients (api_service.dart)
+│   ├── providers/              # State management (auth_provider.dart)
+│   ├── screens/                # UI pages (auth_page.dart, main_page.dart)
+│   └── services/               # API clients (auth_service.dart)
 ├── server/                     # Dart backend (Shelf framework)
 │   ├── bin/server.dart         # Server entry point (port 8080)
 │   ├── lib/
@@ -33,55 +34,56 @@ Flutter Bootstrap is a full-stack single-admin application template using Flutte
 ### Frontend (Flutter)
 
 ```bash
-# Install dependencies
-flutter pub get
-
-# Run locally (web)
-flutter run -d chrome
-
-# Build for production
-flutter build web --release --dart-define=API_BASE_URL=<backend-url>
-
-# Run tests
-flutter test
-
-# Analyze code
-flutter analyze
+flutter pub get                  # install dependencies
+flutter run -d chrome            # run locally (web)
+flutter test                     # run all tests
+flutter analyze                  # lint
+flutter build web --release --dart-define=API_BASE_URL=<backend-url>  # production build
 ```
 
 ### Backend (Dart server)
 
 ```bash
-# Install dependencies
-cd server && dart pub get
-
-# Run locally
-dart run bin/server.dart
-
-# Build AOT executable
-dart compile exe bin/server.dart -o bin/server
-
-# Build Docker image
-cd server && docker build -t server .
+cd server
+dart pub get                     # install dependencies
+dart run bin/server.dart         # run locally (port 8080)
+dart compile exe bin/server.dart -o bin/server  # AOT build
+docker build -t server .         # Docker image
 ```
 
 ### Infrastructure (OpenTofu)
 
 ```bash
-cd tofu
-tofu init
-tofu plan
-tofu apply
+cd tofu && tofu init && tofu plan && tofu apply
 ```
 
 ## Key Architecture Details
 
-- **State management**: Simple `StatefulWidget` + `setState` (no Provider/Riverpod/Bloc)
+- **State management**: `AuthProvider` (ChangeNotifier via Provider)
+- **Service architecture**: Singleton pattern — `AuthService.instance`
+- **Token storage**: `SharedPreferences` (cross-platform)
+- **Theme**: Material 3 with blue color scheme
 - **Backend framework**: Shelf + shelf_router with composable middleware pipeline
 - **Auth flow**: Google OAuth → in-memory token store with 24h expiry (single-admin only)
 - **API pattern**: REST endpoints under `/api/auth/*` and `/api/db/*`
-- **Token storage**: Browser `localStorage` via `dart:web`
 - **CORS**: Middleware whitelists `ALLOWED_ORIGIN` environment variable
+
+### Frontend request flow
+
+`AuthProvider` (ChangeNotifier via Provider) drives the UI. It delegates to `AuthService.instance` (singleton). It reads `API_BASE_URL` via `String.fromEnvironment`, which is injected at build time with `--dart-define=API_BASE_URL=...`. Default is `http://localhost:8080`.
+
+### OAuth flow (server-side redirect)
+
+No client-side routing library. The entire auth flow uses server redirects and URL query parameters:
+
+1. Frontend calls `launchUrl()` to `GET /api/auth/google/connect`
+2. Server redirects to Google consent screen
+3. Google redirects to `GET /api/auth/google/callback`
+4. Server verifies the user's email matches `ADMIN_EMAIL`, generates a session token, stores it in an in-memory `Map<String, DateTime>` with 24h expiry
+5. Server redirects to `$FRONTEND_URL?auth_token=<token>`
+6. `main.dart` reads `Uri.base.queryParameters['auth_token']` on startup and persists it via `SharedPreferences`
+
+Errors are passed as `?auth_error=<code>` query params.
 
 ### Backend API Routes
 
@@ -106,12 +108,13 @@ tofu apply
 
 ## Code Conventions
 
-- **File naming**: snake_case (`login_page.dart`, `auth_routes.dart`)
+- **File naming**: snake_case (`auth_page.dart`, `auth_routes.dart`)
 - **Variables/methods**: camelCase, private prefixed with `_`
 - **Linting**: `package:flutter_lints/flutter.yaml` (no custom overrides)
 - **Dart SDK**: Frontend requires ^3.10.7, backend requires ^3.10.0
 - **Logging**: Console prints with `[AUTH]` and `[DB]` prefixes on backend
 - **Error handling**: Query parameter-based error messages for OAuth flow
+- **Services**: Singleton pattern (`AuthService.instance`)
 
 ## CI/CD
 
