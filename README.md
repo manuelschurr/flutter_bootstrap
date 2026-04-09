@@ -33,10 +33,13 @@ After copying, your project should look like:
 
 lib/                              ← Flutter frontend
 ├── main.dart                     App entry point
+├── providers/
+│   └── auth_provider.dart        Auth state (ChangeNotifier)
 ├── screens/
-│   └── login_page.dart           Login page UI
+│   ├── auth_page.dart            Login page UI
+│   └── main_page.dart            Post-login landing page
 └── services/
-    └── api_service.dart          Backend API client
+    └── auth_service.dart         Backend API client (singleton)
 
 server/                           ← Dart backend
 ├── bin/
@@ -45,7 +48,8 @@ server/                           ← Dart backend
 │   ├── middleware/
 │   │   └── auth_middleware.dart  Authentication middleware
 │   └── routes/
-│       └── auth_routes.dart      Auth endpoints (Google OAuth)
+│       ├── auth_routes.dart      Auth endpoints (Google OAuth)
+│       └── db_routes.dart        DB connectivity/status endpoints
 ├── Dockerfile                    Container build for Cloud Run
 ├── .dockerignore
 ├── pubspec.yaml
@@ -123,6 +127,7 @@ Do these first — you need the values for `terraform.tfvars`.
    - For now, add only localhost redirect URIs:
      - `http://localhost:8080/api/auth/google/callback`
    - Note the **Client ID** and **Client Secret**
+4. **Pick your admin email** — the single Google account allowed to sign in. This is wired into the backend as the `ADMIN_EMAIL` environment variable (set via `admin_email` in `terraform.tfvars`). The OAuth callback rejects any other email.
 
 #### 1.4 Neon: database
 
@@ -178,6 +183,17 @@ This creates (inside your existing GCP project):
 - GitHub Actions service account + IAM roles
 - Cloudflare Pages project + DNS records
 - **All** GitHub repository secrets (auto-populated, including `CLOUD_RUN_URL`)
+
+**Backend environment variables** (set from Secret Manager on Cloud Run; mirror these in `server/.env` for local dev):
+
+| Variable | Source | Purpose |
+|---|---|---|
+| `ADMIN_EMAIL` | `admin_email` tfvar | Single admin Google email — OAuth callback rejects anything else |
+| `DATABASE_URL` | `database_url` tfvar | Neon PostgreSQL connection string |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | tfvars | OAuth 2.0 credentials |
+| `GOOGLE_AUTH_REDIRECT_URI` | derived | OAuth callback URL |
+| `FRONTEND_URL` | derived | Frontend URL for post-auth redirect |
+| `ALLOWED_ORIGIN` | derived | CORS origin whitelist |
 
 After apply, run `tofu output cloud_run_url` to see the backend URL.
 
